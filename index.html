@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guild Status</title>
+<style>
+  :root {
+    --bg: #0b0d12; --card: #141824; --line: #232a3b;
+    --text: #e8ecf5; --muted: #8b95ab; --accent: #ff6a1a; --good: #2ecc71; --bad: #ff4d4d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: radial-gradient(1200px 500px at 50% -10%, #231409 0%, var(--bg) 60%);
+    color: var(--text); font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    display: flex; justify-content: center; padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 560px; }
+  header { text-align: center; margin: 8px 0 20px; }
+  header small { color: var(--accent); letter-spacing: .2em; font-weight: 700; font-size: 12px; }
+  h1 { margin: 6px 0 0; font-size: 26px; word-break: break-word; }
+  .slogan { color: var(--muted); margin-top: 6px; font-style: italic; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .stat .value { font-size: 26px; font-weight: 700; margin-top: 2px; }
+  .bar { height: 10px; background: #0e121b; border-radius: 99px; overflow: hidden; margin-top: 10px; border: 1px solid var(--line); }
+  .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #ffb347); transition: width .8s ease; }
+  .row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row span:first-child { color: var(--muted); }
+  .badge { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; padding: 4px 10px; border-radius: 99px; background: #0e121b; border: 1px solid var(--line); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .live .dot { background: var(--good); box-shadow: 0 0 8px var(--good); }
+  .err .dot { background: var(--bad); }
+  .status { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 13px; }
+  .skeleton .value { color: transparent; background: #1d2333; border-radius: 6px; width: 70%; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .5; } }
+  button { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font: inherit; font-size: 13px; }
+  button:active { transform: scale(.97); }
+  .note { text-align: center; color: var(--muted); font-size: 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <small>GUILD STATUS</small>
+    <h1 id="name">Loading…</h1>
+    <div class="slogan" id="slogan"></div>
+  </header>
+
+  <section class="card skeleton" id="stats">
+    <div class="grid">
+      <div class="stat"><div class="label">Level</div><div class="value" id="level">0</div></div>
+      <div class="stat"><div class="label">Members</div><div class="value" id="members">0/0</div></div>
+    </div>
+    <div class="bar" aria-label="Guild capacity"><i id="fill"></i></div>
+  </section>
+
+  <section class="card" id="gloryCard" hidden>
+    <div class="grid">
+      <div class="stat"><div class="label">Guild Glory</div><div class="value" id="glory">-</div></div>
+      <div class="stat"><div class="label">Weekly Glory</div><div class="value" id="gloryWeekly">-</div></div>
+    </div>
+  </section>
+
+  <section class="card" id="details">
+    <div class="row"><span>Guild ID</span><span id="gid">-</span></div>
+    <div class="row"><span>Region</span><span id="region">-</span></div>
+    <div class="row"><span>Leader ID</span><span id="captain">-</span></div>
+    <div class="row"><span>Vice leaders</span><span id="vice">-</span></div>
+    <div class="row"><span>Created</span><span id="created">-</span></div>
+    <div class="row"><span>Verified</span><span id="cert">-</span></div>
+  </section>
+
+  <div class="status">
+    <span class="badge" id="badge"><i class="dot"></i><span id="badgeText">Connecting…</span></span>
+    <button id="refresh">Refresh</button>
+  </div>
+  <p class="note">Unofficial data. Not affiliated with Garena. Updates every minute.</p>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const REFRESH_MS = 60000;
+
+  function render(d) {
+    $('stats').classList.remove('skeleton');
+    $('name').textContent = d.name || 'Unknown guild';
+    $('slogan').textContent = d.slogan ? `“${d.slogan}”` : '';
+    $('level').textContent = d.level ?? '-';
+    $('members').textContent = `${d.members ?? '-'}/${d.capacity ?? '-'}`;
+    $('fill').style.width = d.capacity ? Math.min(100, (d.members / d.capacity) * 100) + '%' : '0';
+    const fmt = n => n ? Number(n).toLocaleString() : '-';
+    $('gloryCard').hidden = !(d.glory || d.gloryWeekly);
+    $('glory').textContent = fmt(d.glory);
+    $('gloryWeekly').textContent = fmt(d.gloryWeekly);
+    $('gid').textContent = d.id ?? '-';
+    $('region').textContent = d.region ?? '-';
+    $('captain').textContent = d.captainId ?? '-';
+    $('vice').textContent = d.viceCaptainCount ?? '-';
+    $('created').textContent = d.createdAt ? new Date(d.createdAt * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '-';
+    $('cert').textContent = d.certified ? 'Yes ✓' : 'No';
+  }
+
+  function setBadge(state, text) {
+    $('badge').className = 'badge ' + state;
+    $('badgeText').textContent = text;
+  }
+
+  async function load() {
+    setBadge('', 'Updating…');
+    try {
+      const res = await fetch('/api/guild');
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || 'Request failed');
+      try { localStorage.setItem('guild', JSON.stringify(data)); } catch (_) {}
+      render(data);
+      setBadge('live', 'Live · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    } catch (e) {
+      setBadge('err', 'Offline · showing last saved data');
+    }
+  }
+
+  // Show last saved data instantly, then refresh.
+  try { const saved = JSON.parse(localStorage.getItem('guild') || 'null'); if (saved) render(saved); } catch (_) {}
+  load();
+  setInterval(load, REFRESH_MS);
+  $('refresh').addEventListener('click', load);
+</script>
+</body>
+</html>
